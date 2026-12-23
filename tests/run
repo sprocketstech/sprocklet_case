@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Render cases and check them: python3 tests/run [text to select tests by name]
+
+For every chain below: base and lid are closed meshes in one piece and fit together, the case touches no part of
+the boards, and plugs, wires and header sockets fit through their openings. Impossible chains must be refused.
+Needs only OpenSCAD.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MAIN = ROOT / "sprocklet_case.scad"
+OPENSCAD = os.environ.get("OPENSCAD", "openscad")
+
+USB, ESP = "P-USB-CP", "C-ESP-12P"
+GOOD = {
+    "default": ([USB, ESP, "G-LED-5V", "S-TRM-01"], {}),
+    "programmer": (["P-PGM-FT", ESP, "G-GPIO-01"], {}),
+    "usb-powered": (["C-ESP-12", "G-LED-WS", "G-DHT-01", "S-TRM-02"], {}),
+    "h2": (["C-ESP-H2", "G-I2C-01", "S-SPC-02", "G-LED-5V"], {"open_end": True}),
+    "pi": (["C-RPI-01", "G-DHT-01", "G-I2C-01"], {}),
+    "twenty": ([USB, ESP] + ["G-LED-5V"] * 6 + ["S-CRN-01"] + ["G-GPIO-01", "G-LED-WS"] * 5 + ["S-TRM-02"], {}),
+    "plain": ([USB, ESP, "G-LED-5V"], {"terminal_openings": "none", "led": "none"}),
+    "single": (["C-RPI-01"], {}),
+    "single-1su": (["S-TRM-01"], {}),
+    "no-controller": (["G-LED-WS", "G-LED-5V"], {"open_end": True}),
+    "corner-1su": ([USB, ESP, "G-LED-5V", "S-CRN-01", "G-LED-WS", "G-I2C-01", "S-TRM-01"], {}),
+    "corner-2su": (["C-ESP-H2", "G-GPIO-01", "S-CRN-02", "G-DHT-01"], {}),
+    "corner-last": (["C-ESP-12", "S-CRN-01"], {}),
+    "long": ([USB, ESP] + ["G-LED-5V", "G-GPIO-01", "G-DHT-01", "G-LED-WS"] * 2 + ["S-TRM-01"], {}),
+    "screws": (["C-ESP-H2", "S-SPC-02", "S-TRM-02"], {"mount": "screw"}),
+    "inserts": (["C-ESP-H2", "S-SPC-02", "S-TRM-02"], {"mount": "insert", "led": "hole"}),
+    "edge-grip": (["C-ESP-12", "S-TRM-01"], {"mount": "none", "snap": 0, "side_vents": False}),
+    "thin": (["C-ESP-12", "G-LED-5V"], {"wall": 2.4, "clearance": 0.4, "standoff": 4.5}),
+}
+BAD = {
+    "unknown board": (["C-ESP-99"], "Unknown board"),
+    "power into a cog": ([USB, "G-LED-5V"], "doesn't fit"),
+    "controller after a cog": (["C-ESP-12", "G-LED-5V", "C-ESP-H2"], "can only be the first board"),
+    "power before a USB controller": ([USB, "C-ESP-12"], "can only be the first board"),
+    "after a terminator": (["C-ESP-12", "S-TRM-01", "G-LED-5V"], "no Out connector"),
+    "two corners": (["C-ESP-12", "S-CRN-01", "S-CRN-01"], "same place"),
+    "empty": ([], "Choose at least one board"),
+}
+
+
+def openscad(chain, out, **values):
+    if not chain:
+        values.update({f"board_{n}": "none" for n in range(1, 21)})
+    args = [OPENSCAD, "-o", str(out), "-D", "chain=" + json.dumps(chain)]
+    for k, v in values.items():
+        args += ["-D", f"{k}={json.dumps(v)}"]
+    r = subprocess.run([*args, str(MAIN)], capture_output=True, text=True)
+    return r.returncode, r.stdout + r.stderr
+
+
+def triangles(path):
+    v = [tuple(line.split()[1:4]) for line in path.open() if line.lstrip().startswith("vertex")]
+    return [v[i:i + 3] for i in range(0, len(v), 3)]
+
+
+def mesh_problems(path):
+    """Every edge must be shared by triangles that run along it in opposite directions, and all must hang together."""
+    tris, edges, parent = triangles(path), {}, {}
+
+    def root(a):
+        while parent.setdefault(a, a) != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+    for t in tris:
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            edges[a, b] = edges.get((a, b), 0) + 1
+            parent[root(a)] = root(b)
+    problems = []
+    if not tris:
+        problems.append("empty mesh")
+    open_edges = sum(n != edges.get((b, a), 0) for (a, b), n in edges.items())
+    if open_edges:
+        problems.append(f"{open_edges} open edges")
+    pieces = len({root(a) for a in list(parent)})
+    if pieces != 1:
+        problems.append(f"{pieces} separate pieces")
+    return problems
+
+
+def check_mesh(chain, values, part, tmp, name):
+    out = tmp / f"{name}-{part}.stl"
+    code, log = openscad(chain, out, part=part, **values)
+    if code or "WARNING" in log or "ERROR" in log:
+        return [log.strip()[-600:]]
+    return (["not a valid solid (Simple: no)"] if "Simple:     no" in log else []) + mesh_problems(out)
+
+
+def touching(chain, values, half, tmp, name):
+    """half: base, lid or seam (base against lid). None if it touches nothing, else where it does."""
+    out = tmp / f"{name}-collision-{half}.stl"
+    code, log = openscad(chain, out, part="collision-" + half, **values)
+    if "Current top level object is empty" in log:
+        return None
+    if code:
+        return log.strip()[-600:]
+    p = [[float(x) for x in v] for t in triangles(out) for v in t]
+    box = [(min(q[k] for q in p), max(q[k] for q in p)) for k in range(3)]
+    if min(b - a for a, b in box) < 0.005:      # faces that lie against each other, no volume
+        return None
+    return f"case touches something within {box}"
+
+
+def main():
+    want = sys.argv[1] if len(sys.argv) > 1 else ""
+    with tempfile.TemporaryDirectory() as t:
+        tmp = Path(t)
+        jobs = {}
+        with ThreadPoolExecutor(max(1, min(16, (os.cpu_count() or 2) // 2))) as pool:
+            for name, (chain, values) in GOOD.items():
+                for part in ("base", "lid"):
+                    jobs[f"{name}: {part} fit"] = lambda c=chain, v=values, p=part, n=name: [
+                        x for x in [touching(c, v, p, tmp, n)] if x]
+                    jobs[f"{name}: {part}"] = lambda c=chain, v=values, p=part, n=name: check_mesh(c, v, p, tmp, n)
+                jobs[f"{name}: lid closes"] = lambda c=chain, v=values, n=name: [
+                    x for x in [touching(c, v, "seam", tmp, n)] if x]
+            for name, (chain, message) in BAD.items():
+                def refused(c=chain, m=message, n=name):
+                    code, log = openscad(c, tmp / f"bad-{n}.stl".replace(" ", "-"), part="base")
+                    return [] if code and m in log else [f"not refused with \"{m}\":\n{log[-600:]}"]
+                jobs[f"refuses {name}"] = refused
+            # The fit test must be able to fail: too low a lid, and too narrow a USB opening
+            for name, values in {"low lid": {"headroom": -5, "led": "none"}, "narrow USB": {"usb_plug_width": 9}}.items():
+                jobs[f"fit test notices {name}"] = lambda v=values, n=name.replace(" ", "-"): (
+                    [] if "touches" in (touching([USB, ESP], v, "lid", tmp, n) or "") else ["nothing noticed"])
+
+            def listed():
+                known = re.findall(r'^  \["([^"]+)"', (ROOT / "lib/boards.scad").read_text(), re.M)
+                text = MAIN.read_text()
+                line = re.search(r"^// Boards: (.*)\. Empty slots: none$", text, re.M)
+                slots = re.findall(r"^board_(\d+) = ", text, re.M)
+                return ([] if line and line[1].split(", ") == known else ["the list above board_1 is not the boards in lib/boards.scad"]) + (
+                    [] if slots == [str(n) for n in range(1, 21)] else [f"slots {slots}"])
+            jobs["Customizer lists every board, 20 slots"] = listed
+
+            def vented():
+                """Every board of a folded chain has at least two slots: their upper ends show in the lid's mesh"""
+                chain, out = [USB, ESP, "G-LED-5V", "S-CRN-01", "G-LED-WS", "G-GPIO-01", "S-TRM-02"], tmp / "vents.stl"
+                code, log = openscad(chain, out, part="lid")
+                if code:
+                    return [log[-600:]]
+                # Printed upside down: slots end 1.2 mm above the 2 mm roof, at z = 3.2
+                x = {round(float(v[0]), 2) for t in triangles(out) for v in t
+                     if abs(float(v[2]) - 3.2) < 0.001 and abs(float(v[1])) > 12}
+                sizes, at, turned = [38.1, 76.2, 38.1, 12.7, 50.8, 38.1, 25.4], 0, False
+                problems = []
+                for name, size in zip(chain, sizes):
+                    lo, hi = (at - size, at) if turned else (at, at + size)
+                    if len([v for v in x if lo < v < hi]) < 4:            # two edges per slot
+                        problems.append(f"{name} has fewer than two slots")
+                    at = at if name == "S-CRN-01" else lo if turned else hi
+                    if name == "S-CRN-01":
+                        turned = True
+                return problems
+            jobs["every board has side vents"] = vented
+            jobs["light pipe"] = lambda: check_mesh([USB, ESP], {}, "light_pipe", tmp, "pipe")
+
+            def no_pipe():
+                code, log = openscad(["C-ESP-H2"], tmp / "none.stl", part="light_pipe")
+                return [] if code and "No light pipe" in log else [log[-600:]]
+            jobs["no light pipe without an LED"] = no_pipe
+            # Longest chains first, so that no slow one is left for the end
+            size = {n: len(GOOD.get(n.split(":")[0], [[]])[0]) for n in jobs}
+            running = {pool.submit(jobs[n]): n for n in sorted(jobs, key=size.get, reverse=True) if want in n}
+            failed = 0
+            for future in as_completed(running):
+                name, problems = running[future], future.result()
+                failed += bool(problems)
+                print("FAIL" if problems else "ok  ", name, *problems, sep="  ", flush=True)
+    print(f"{len(running) - failed} of {len(running)} passed")
+    sys.exit(bool(failed or not running))
+
+
+if __name__ == "__main__":
+    main()
