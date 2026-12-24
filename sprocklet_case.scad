@@ -1,32 +1,31 @@
 // Sprocklet case builder: pick your boards in chain order, get a two-part snap-fit case.
 // Copyright (c) 2026 Sprockets Technology. CC BY-SA 4.0.
 //
-// Type the boards in the Customizer (Window > Customizer), press F5 to see them in the case,
+// Pick the boards in the Customizer (Window > Customizer), press F5 to see them in the case,
 // then set `part` to "base" and "lid" in turn, press F6 and export each STL.
 // Or from a terminal: ./build-case P-USB-CP C-ESP-12P G-LED-5V S-TRM-01
 
 /* [Chain, in plug order] */
-// Boards: P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02. Empty slots: none
-board_1 = "P-USB-CP";
-board_2 = "C-ESP-12P";
-board_3 = "G-LED-5V";
-board_4 = "S-TRM-01";
-board_5 = "none";
-board_6 = "none";
-board_7 = "none";
-board_8 = "none";
-board_9 = "none";
-board_10 = "none";
-board_11 = "none";
-board_12 = "none";
-board_13 = "none";
-board_14 = "none";
-board_15 = "none";
-board_16 = "none";
-board_17 = "none";
-board_18 = "none";
-board_19 = "none";
-board_20 = "none";
+board_1 = "P-USB-CP"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_2 = "C-ESP-12P"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_3 = "G-LED-5V"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_4 = "S-TRM-01"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_5 = "none"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_6 = "none"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_7 = "none"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_8 = "none"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_9 = "none"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_10 = "none"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_11 = "none"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_12 = "none"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_13 = "none"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_14 = "none"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_15 = "none"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_16 = "none"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_17 = "none"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_18 = "none"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_19 = "none"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
+board_20 = "none"; // [none, P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-LCN-02, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02]
 
 /* [View] */
 // "assembly" is for looking at. Export "base", "lid" and "light_pipe" (clear filament), or "print" for base and lid side by side
@@ -81,11 +80,15 @@ snap = 0.5; // [0:0.05:0.7]
 /* [Hidden] */
 // A list here (or with -D on the command line) replaces the slots above and may be any length
 chain = [];
+// The case of a Raspberry Pi has its own file, raspberry_pi_case.scad
+pi_model = "none";
+cable_height = 0;
 
 slots = [board_1, board_2, board_3, board_4, board_5, board_6, board_7, board_8, board_9, board_10,
          board_11, board_12, board_13, board_14, board_15, board_16, board_17, board_18, board_19, board_20];
 
 include <lib/boards.scad>
+include <lib/pi.scad>
 include <lib/case.scad>
 
 sprocklet_case(len(chain) > 0 ? chain : [for (b = slots) if (b != "none" && b != "") b]);
