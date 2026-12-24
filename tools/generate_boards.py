@@ -187,7 +187,7 @@ def read_board(pcb, tmp):
             row = [mm(p.GetPosition().x) - x0 for p in fp.Pads()]
             ys = [y1 - mm(p.GetPosition().y) for p in fp.Pads()]
             centre, right = round((min(ys) + max(ys)) / 2, 2), row[0] > length / 2
-            if name.startswith("S-CRN"):
+            if name.startswith(("S-RCN", "S-LCN")):
                 right = False                                  # both connectors on the In edge
             role = "in" if (male and pins == 6) or (not male and pins == 8) else "out"
             ports[role] = (pins, "male" if male else "female", length if right else 0.0, centre, 0 if right else 180)
@@ -276,7 +276,8 @@ def main():
     ap.add_argument("--sprocklets", type=Path, default=ROOT.parent / "sprocklets")
     ap.add_argument("boards", nargs="*", help="only export STLs for these boards")
     args = ap.parse_args()
-    pcbs = sorted(args.sprocklets.glob("boards/*/*/*.kicad_pcb"), key=lambda p: ("PCGS".index(p.stem[0]), p.stem))
+    # boards/dev holds programmer adapters (V-*), which are never part of a chain
+    pcbs = sorted((p for p in args.sprocklets.glob("boards/*/*/*.kicad_pcb") if p.parts[-3] != "dev"), key=lambda p: ("PCGS".index(p.stem[0]), p.stem))
     pcbs = [p for p in pcbs if p.stem == p.parent.name]
     if not pcbs:
         sys.exit(f"no boards in {args.sprocklets}")

@@ -6,7 +6,7 @@
 // Or from a terminal: ./build-case P-USB-CP C-ESP-12P G-LED-5V S-TRM-01
 
 /* [Chain, in plug order] */
-// Boards: P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-CRN-01, S-CRN-02, S-SPC-02, S-TRM-01, S-TRM-02. Empty slots: none
+// Boards: P-PGM-FT, P-USB-CP, C-ESP-12, C-ESP-12P, C-ESP-H2, C-RPI-01, G-DHT-01, G-GPIO-01, G-I2C-01, G-LED-5V, G-LED-WS, S-LCN-01, S-RCN-01, S-RCN-02, S-SPC-02, S-TRM-01, S-TRM-02. Empty slots: none
 board_1 = "P-USB-CP";
 board_2 = "C-ESP-12P";
 board_3 = "G-LED-5V";

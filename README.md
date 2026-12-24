@@ -35,7 +35,7 @@ A chain that can't be plugged together is refused, with the reason. Notes about 
 | **Lid openings** | Pin headers and the DHT22, which sticks out, away from the warm boards |
 | **Cooling** | Slots in both long sides, along every board |
 | **Light pipe** | Brings the light of the power LED to the top of the lid, in a sleeve that keeps it out of the case |
-| **Corners** | `S-CRN-*` folds the chain into two rows and the case follows |
+| **Corners** | `S-RCN-*` turns the chain right and `S-LCN-*` turns it left. Use them in turn for as many rows as you like, and the case follows |
 | **Continuing the chain** | *Open end* leaves the last Out socket reachable |
 
 ## Print and fit
@@ -52,7 +52,9 @@ A chain that can't be plugged together is refused, with the reason. Notes about 
 ## Limits
 
 - The USB port of the D1 mini on a `C-ESP-12P` faces the power board. Take the lid off to use it.
-- Only a chain with one corner fits in a plane: a second one turns back into the first row.
+- Corners must alternate: two that turn the same way lead the chain back into itself.
+- With three rows or more, the inner rows have no side wall, so no cooling slots. Terminal blocks that face another
+  row get their opening in the lid.
 
 ## When a board changes
 

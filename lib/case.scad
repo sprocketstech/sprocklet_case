@@ -15,6 +15,7 @@ lip = 4;                      // overlap of base and lid
 hold_gap = 0.1;               // between the lid ribs and the boards
 rib = 4;                      // length of a lid rib on a wall, short to leave room for cooling slots
 rib_free = 8;                 // the same between two rows, where it stands free
+part_gap = 0.3;               // between a lid rib and a part of the next row
 vent = 2;                     // width of a cooling slot
 su = 12.7;                    // spec mechanical.md#sprocklet-unit
 pipe = 5;                     // light pipe: shaft, with a head that rests in the lid
@@ -78,7 +79,7 @@ module check_chain(names, bs, ps, rs) {
     }
     for (i = [0:1:n - 1]) for (j = [i + 1:1:n - 1])
         assert(!overlap(rs[i], rs[j]), str(names[i], " (board ", i + 1, ") and ", names[j], " (board ", j + 1,
-            ") would be in the same place. A chain can turn back only once, and not past its start"));
+            ") would be in the same place. A chain that turns the same way twice runs back into itself: use S-RCN-* (right) and S-LCN-* (left) in turn"));
     if (len([for (b = names) if (b[0] == "C") b]) != 1)
         echo(str("NOTE: a working chain has exactly one controller (C-*), this one has ", len([for (b = names) if (b[0] == "C") b])));
     if (!is_undef(b_in(bs[0])))
@@ -238,7 +239,7 @@ module lid(bs, ps, rs, top) {
             translate([0, 0, seam + hold_gap]) linear_extrude(top + e - seam - hold_gap, convexity = 10)
                 for (i = [0:n - 1]) at_board(bs[i], ps[i]) for (s = b_holds(bs[i]))
                     for (r = ribs(s, is_taken(i, bs, ps, rs, [(s[1] + s[2]) / 2, s[0] > 0 ? b_size(bs[i])[1] + 1 : -1]) ? rib_free : rib))
-                    if (!rib_blocked(i, bs, ps, r)) edge_area(i, bs, ps, rs, r, hold_depth);
+                    if (!rib_blocked(i, bs, ps, r)) edge_area(i, bs, ps, rs, r, hold_depth, above = true);
             if (led == "pipe") for (i = [0:n - 1]) at_board(bs[i], ps[i])
                 for (o = b_openings(bs[i])) if (o[0] == "led") led_sleeve(o, top);
         }
@@ -262,19 +263,24 @@ function ribs(s, len) = let (l = s[2] - s[1]) l <= len ? [s] :
     [[s[0], s[1], s[1] + len], [s[0], s[2] - len, s[2]]];
 
 // A strip (2D) along a board edge, joined to the wall unless another board is there. s = [side, from x, to x]
-module edge_area(i, bs, ps, rs, s, depth) {
+module edge_area(i, bs, ps, rs, s, depth, above = false) {
     w = b_size(bs[i])[1];
     y = s[0] > 0 ? w + 1 : -1;
     taken = len([for (x = [s[1] + 0.1, (s[1] + s[2]) / 2, s[2] - 0.1]) if (is_taken(i, bs, ps, rs, [x, y])) x]) > 0;
-    out = taken ? 0.05 : clearance + 0.2;      // 0.05: strips of two rows must overlap, not meet in a point
+    // 0.05: strips of two rows must overlap, not meet in a point. But above the boards,
+    // stay clear of a part at the very edge of the other row, such as a terminal block
+    out = !taken ? clearance + 0.2 : above && part_near(i, bs, ps, s, 0, part_gap) ? -part_gap : 0.05;
     translate([s[1], s[0] > 0 ? w - depth : -out]) square([s[2] - s[1], depth + out]);
 }
 
 // Does a part of another board reach over the edge into this rib? (The D1 mini is wider than its board)
-function rib_blocked(i, bs, ps, r) = let (
+function rib_blocked(i, bs, ps, r) = part_near(i, bs, ps, r, hold_depth, 0);
+
+// Is a part of another board within a strip along an edge, from `depth` inside the board to `out` outside it?
+function part_near(i, bs, ps, r, depth, out) = let (
         w = b_size(bs[i])[1],
-        u = to_world(bs[i], ps[i], [r[1], r[0] > 0 ? w - hold_depth : 0]),
-        v = to_world(bs[i], ps[i], [r[2], r[0] > 0 ? w : hold_depth]),
+        u = to_world(bs[i], ps[i], [r[1], r[0] > 0 ? w - depth : -out]),
+        v = to_world(bs[i], ps[i], [r[2], r[0] > 0 ? w + out : depth]),
         t = [min(u[0], v[0]), min(u[1], v[1]), max(u[0], v[0]), max(u[1], v[1])])
     len([for (j = [0:len(bs) - 1]) if (j != i) for (q = b_parts(bs[j]))
         let (a = to_world(bs[j], ps[j], [q[3][0], q[3][1]]), c = to_world(bs[j], ps[j], [q[3][3], q[3][4]]))
@@ -322,11 +328,14 @@ module wall_opening(size, side, a, b, z0, z1, from = 0) {
     if (side == "+y") box([a, size[1] + from, z], [b, size[1] + far, z1]);
 }
 
-// Is there another board where the plug or the wires of this opening have to go?
-function opening_taken(i, bs, ps, rs, o) = let (
-        q = o[3], size = b_size(bs[i]), d = side_dir(o[2]),
-        c = [(q[0] + q[3]) / 2, (q[1] + q[4]) / 2])
-    is_taken(i, bs, ps, rs, d[0] != 0 ? [d[0] < 0 ? -4 : size[0] + 4, c[1]] : [c[0], d[1] < 0 ? -4 : size[1] + 4]);
+// Is there another board, or its end wall, where the plug or the wires of this opening have to go?
+// The other row may end halfway along the opening. No board is shorter than the distance between these points
+function opening_points(i, bs, ps, rs, o, more) = let (
+        size = b_size(bs[i]), d = side_dir(o[2]), a = span(o)[0] - more, c = span(o)[1] + more)
+    [for (k = [0:4]) let (t = a + (c - a) * k / 4)
+        is_taken(i, bs, ps, rs, d[0] != 0 ? [d[0] < 0 ? -4 : size[0] + 4, t] : [t, d[1] < 0 ? -4 : size[1] + 4])];
+function opening_taken(i, bs, ps, rs, o) = len([for (t = opening_points(i, bs, ps, rs, o, outer)) if (t) t]) > 0;
+function opening_enclosed(i, bs, ps, rs, o) = len([for (t = opening_points(i, bs, ps, rs, o, 0)) if (!t) t]) == 0;
 
 // From where to where a side opening goes along its edge
 function span(o) = let (q = o[3], x = o[2] == "-x" || o[2] == "+x", lo = x ? q[1] : q[0], hi = x ? q[4] : q[3], c = (lo + hi) / 2)
@@ -360,7 +369,7 @@ module vents(i, bs, ps, rs, top) {
 module side_openings(i, bs, ps, rs) {
     b = bs[i];
     size = b_size(b);
-    for (o = b_openings(b)) if (o[2] != "+z" && !opening_taken(i, bs, ps, rs, o)) {
+    for (o = b_openings(b)) if (o[2] != "+z" && !opening_enclosed(i, bs, ps, rs, o)) {
         q = o[3];
         lo = span(o)[0];
         hi = span(o)[1];
@@ -474,6 +483,9 @@ module plugs(i, bs, ps, rs, top) {
             if (o[2] == "+x") box([size[0] + a, c - w / 2, z[0]], [size[0] + f, c + w / 2, z[1]]);
             if (o[2] == "-y") box([c - w / 2, -f, z[0]], [c + w / 2, -a, z[1]]);
             if (o[2] == "+y") box([c - w / 2, size[1] + a, z[0]], [c + w / 2, size[1] + f, z[1]]);
+        } else if (o[0] == "qwiic" || (o[0] == "wires" && terminal_openings != "none")) {      // up through the lid
+            y = o[2] == "+y" ? size[1] : -4.5;
+            box([q[0] + 1, y + 0.1, pcb + 0.1], [q[3] - 1, y + 4.4, top + 10]);
         }
     }
     for (p = concat(i == 0 ? [b_in(b)] : [], i == len(bs) - 1 && open_end ? [b_out(b)] : [])) if (!is_undef(p)) {
