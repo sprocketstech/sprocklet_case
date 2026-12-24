@@ -55,10 +55,27 @@ GOOD = {
     "pi-zero": (["G-LED-5V"], {"pi_model": "Zero"}),
     "pi-zero-edge-grip": (["S-SPC-02", "S-TRM-01"], {"pi_model": "Zero", "mount": "none", "snap": 0, "side_vents": False}),
     "pi-3b-thin": (["S-TRM-01"], {"pi_model": "3B", "wall": 2.4, "clearance": 0.4, "standoff": 4.5}),
-    # Row 2 ends right beside the Pi
-    "pi-5-two-rows": (["G-LED-5V", "S-RCN-01", "G-GPIO-01", "G-I2C-01", "S-TRM-01"], {"pi_model": "5"}),
-    "pi-zero-three-rows": (["G-LED-5V", "G-GPIO-01", "S-RCN-01", "G-DHT-01", "G-LED-WS", LEFT, "G-I2C-01"], {"pi_model": "Zero"}),
-    "pi-4b-three-rows": (["G-LED-5V", "S-RCN-02", "G-LED-WS", "S-LCN-02", "G-GPIO-01"], {"pi_model": "4B"}),
+    # Squared off: chain shorter than the Pi, 3.9 mm longer (SD card still reachable), much longer, and in rows
+    "pi-5-square-short": (["G-LED-5V"], {"pi_model": "5", "square_off": True}),
+    "pi-5-square-near": (["G-LED-5V", "S-TRM-01"], {"pi_model": "5", "square_off": True}),
+    "pi-5-square-long": (["G-LED-5V", "G-GPIO-01", "S-TRM-01"], {"pi_model": "5", "square_off": True}),
+    "pi-3a+-square": (["G-LED-5V", "G-I2C-01"], {"pi_model": "3A+", "square_off": True, "open_end": True}),
+    "pi-zero-square": (["G-LED-5V", "G-GPIO-01"], {"pi_model": "Zero", "square_off": True}),
+    "pi-4b-square-rows": (["G-DHT-01", "S-LCN-02", "G-LED-WS", "G-GPIO-01"], {"pi_model": "4B", "square_off": True, "mount": "screw"}),
+    "pi-zero-square-rows": (["S-LCN-01", "G-I2C-01"], {"pi_model": "Zero", "square_off": True}),
+    # The chain runs away from the Pi. In the second, row 2 ends right beside the Pi
+    "pi-5-across": (["G-LED-5V", "G-GPIO-01", "S-TRM-01"], {"pi_model": "5", "chain_direction": "perpendicular"}),
+    "pi-5-across-two-rows": (["G-LED-5V", "S-RCN-01", "G-GPIO-01", "G-I2C-01", "S-TRM-01"], {"pi_model": "5", "chain_direction": "perpendicular"}),
+    "pi-zero-across-three-rows": (["G-LED-5V", "G-GPIO-01", "S-RCN-01", "G-DHT-01", "G-LED-WS", LEFT, "G-I2C-01"],
+                                  {"pi_model": "Zero", "chain_direction": "perpendicular"}),
+    "pi-4b-across-square": (["G-LED-5V", "S-RCN-02", "G-LED-WS"], {"pi_model": "4B", "square_off": True, "chain_direction": "perpendicular"}),
+    "pi-3b-across-square": (["G-LED-WS"], {"pi_model": "3B", "square_off": True, "mount": "screw", "chain_direction": "perpendicular"}),
+    "pi-3a+-across-square-deep": (["S-RCN-01", "S-SPC-02", LEFT, "G-I2C-01"], {"pi_model": "3A+", "square_off": True, "chain_direction": "perpendicular"}),
+    # Row 2 is longer than row 1 and goes back past the Pi
+    "pi-5-row-2-longer": (["S-LCN-01", "G-GPIO-01", "G-I2C-01", "S-TRM-01"], {"pi_model": "5"}),
+    "pi-5-two-rows": (["G-LED-5V", "S-LCN-01", "G-GPIO-01", "G-I2C-01", "S-TRM-01"], {"pi_model": "5"}),
+    "pi-zero-three-rows": (["G-LED-5V", "G-GPIO-01", LEFT, "G-DHT-01", "G-LED-WS", "S-RCN-01", "G-I2C-01"], {"pi_model": "Zero"}),
+    "pi-4b-three-rows": (["G-LED-5V", "S-LCN-02", "G-LED-WS", "S-RCN-02", "G-GPIO-01"], {"pi_model": "4B"}),
 }
 BAD = {
     "unknown board": (["C-ESP-99"], "Unknown board"),
@@ -68,7 +85,10 @@ BAD = {
     "after a terminator": (["C-ESP-12", "S-TRM-01", "G-LED-5V"], "no Out connector"),
     "two corners": (["C-ESP-12", "S-RCN-01", "S-RCN-01"], "same place"),
     "two left corners": (["C-ESP-12", LEFT, LEFT], "same place"),
-    "row 2 into the Pi": (["S-RCN-01", "G-LED-WS"], "place of the Raspberry Pi", {"pi_model": "5"}),
+    "row 2 into the Pi": (["S-RCN-01", "G-LED-WS"], "side of the Raspberry Pi", {"pi_model": "5"}),
+    "row 2 into the Pi across": (["S-RCN-01", "G-LED-WS"], "side of the Raspberry Pi", {"pi_model": "5", "chain_direction": "perpendicular"}),
+    "unknown direction": (["G-LED-5V"], "chain_direction must be", {"pi_model": "5", "chain_direction": "up"}),
+    "open end inside a squared-off case": (["G-LED-5V"], "open_end needs", {"pi_model": "5", "square_off": True, "open_end": True}),
     "power board on a Pi": ([USB], "can only be the first board", {"pi_model": "5"}),
     "unknown Pi": (["G-LED-5V"], "Unknown Pi", {"pi_model": "Pico"}),
     "empty": ([], "Choose at least one board"),
@@ -164,18 +184,24 @@ def main():
             jobs["pi: fit test notices a low lid"] = lambda: (
                 [] if "touches" in (touching(["G-LED-5V"], {"pi_model": "5", "headroom": -6}, "lid", tmp, "pi-low") or "") else ["nothing noticed"])
 
-            def listed():
-                known = re.findall(r'^  \["([^"]+)"', (ROOT / "lib/boards.scad").read_text(), re.M)
-                text = MAIN.read_text()
-                slots = re.findall(r"^board_(\d+) = .*// \[none, (.*)\]$", text, re.M)
-                return [] if slots == [(str(n), ", ".join(known)) for n in range(1, 21)] else ["the 20 slots don't offer every board in lib/boards.scad"]
-            jobs["Customizer lists every board, 20 slots"] = listed
+            data = (ROOT / "lib/boards.scad").read_text()
+            known = re.findall(r'^  \["([^"]+)", \[', data, re.M)
+            names = re.findall(r'^  \["([^"]+)", "([^"]+)"\],$', data, re.M)
+
+            def slot_problems(text, first, kinds):
+                """Every slot must offer an empty choice and every board of these kinds, and start with one of them"""
+                options = ", ".join(["none:empty"] + [f"{k}:{v}" for k, v in names if k[0] in kinds])
+                slots = re.findall(r'^board_(\d+) = "([^"]*)"; // \[(.*)\]$', text, re.M)
+                return ([] if [k for k, v in names] == known else ["boards without a friendly name"]) + (
+                    [] if [(n, o) for n, d, o in slots] == [(str(n), options) for n in range(first, 21)]
+                    else ["the slots don't offer every board: run tools/generate_boards.py"]) + [
+                    f"slot {n}: {d} isn't in the list" for n, d, o in slots if d != "none" and d not in known]
+
+            jobs["Customizer lists every board, 20 slots"] = lambda: slot_problems(MAIN.read_text(), 1, "PCGS")
 
             def pi_listed():
-                known = re.findall(r'^  \["([GS]-[^"]+)"', (ROOT / "lib/boards.scad").read_text(), re.M)
                 text = PI_MAIN.read_text()
-                slots = re.findall(r"^board_(\d+) = .*// \[none, (.*)\]$", text, re.M)
-                problems = [] if slots == [(str(n), ", ".join(known)) for n in range(2, 21)] else ["the slots don't offer every cog and structure board"]
+                problems = slot_problems(text, 2, "GS")
                 models = re.findall(r'^    \["([^"]+)", "Raspberry Pi', (ROOT / "lib/pi.scad").read_text(), re.M)
                 if re.findall(r"[\[ ]([^\[:,]+):", re.search(r"^pi_model = (.*)$", text, re.M)[1]) != models:
                     problems.append("pi_model doesn't offer the models in lib/pi.scad")

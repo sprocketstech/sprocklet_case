@@ -67,11 +67,28 @@ function rect(b, p) = let (u = to_world(b, p, [0, 0]), v = to_world(b, p, b_size
 function inside(q, r) = q[0] > r[0] + e && q[0] < r[2] - e && q[1] > r[1] + e && q[1] < r[3] - e;
 function overlap(r, t) = min(r[2], t[2]) - max(r[0], t[0]) > 0.1 && min(r[3], t[3]) - max(r[1], t[1]) > 0.1;
 
-// The Pi is left of the first board, their long walls in line
-function pi_pose(b, first) = [first[0] - pi_gap - b_size(b)[0], first[3] - b_size(b)[1] / 2, 1];
-// Closes the gap between the Pi and the boards that end beside it
-function gap_fill(pi, rs) = [for (r = rs) let (y0 = max(r[1], pi[1]), y1 = min(r[3], pi[3]))
-    if (r[0] < pi[2] + pi_gap + 0.1 && y1 - y0 > 0.1) [pi[2] - e, y0, r[0] + e, y1]];
+// The smallest rectangle around all of them
+function bounds(rs) = [min([for (r = rs) r[0]]), min([for (r = rs) r[1]]), max([for (r = rs) r[2]]), max([for (r = rs) r[3]])];
+
+// The Pi lies beside the first board, along the first row or (turned) across its end. Squared off, one end of the Pi is
+// in line with the outside of the chain. That is the end with the USB ports if the rows reach further than the Pi,
+// because the USB ports must stay in an outside wall
+function pi_pose(b, rs) = let (c = bounds(rs), size = b_size(b), usb = has_usb_edge(pi_model))
+    turned ? [rs[0][0] - pi_gap - size[0],
+              (!square_off ? rs[0][3] : usb && c[3] - c[1] > size[1] ? c[1] + size[1] : c[3]) - size[1] / 2, 1] :
+    [!square_off ? rs[0][0] : usb && c[2] - c[0] > size[0] ? c[2] - size[0] : c[0], rs[0][1] - pi_gap - size[1] / 2, 1];
+// Closes the gap between the Pi and the boards beside it
+function gap_fill(pi, rs) = [for (r = rs) let (x0 = max(r[0], pi[0]), x1 = min(r[2], pi[2]), y0 = max(r[1], pi[1]), y1 = min(r[3], pi[3]))
+    if (turned && r[0] < pi[2] + pi_gap + 0.1 && y1 - y0 > 0.1) [pi[2] - e, y0, r[0] + e, y1]
+    else if (!turned && r[1] < pi[3] + pi_gap + 0.1 && x1 - x0 > 0.1) [x0, pi[3] - e, x1, r[1] + e]];
+// How far the outside of a squared-off case is from this edge of the Pi. Openings reach through up to 5 mm
+function setback(b, p, rs, side) = !square_off || !is_pi(b) ? 0 : let (r = rect(b, p), c = bounds(rs),
+        d = side == "-x" ? r[0] - c[0] : side == "+x" ? c[2] - r[2] : side == "-y" ? r[1] - c[1] : c[3] - r[3]) d < 5 ? d : 0;
+// Snap ridges in the end walls of a squared-off case, where no board is behind the wall: [x, y] on the wall, side
+function fill_snaps(bs, rs) = !square_off || !has_pi ? [] : let (n = len(bs), c = bounds(rs), pi = rs[n - 1])
+    [for (s = [-1, 1]) for (y = [(pi[1] + pi[3]) / 2, (rs[0][1] + rs[0][3]) / 2])
+        let (x = s < 0 ? c[0] : c[2])
+        if (len([for (i = [0:n - 1]) if (inside([x - 6 * s, y], rs[i])) i]) == 0) [x, y, s]];
 
 module at_board(b, p) {
     translate([p[0], p[1], 0]) rotate(p[2] > 0 ? 0 : 180) translate([-in_point(b)[0], -in_point(b)[1], 0]) children();
@@ -118,14 +135,20 @@ module sprocklet_case(names) {
     chain_ps = place(chain);
     chain_rs = [for (i = [0:len(chain) - 1]) rect(chain[i], chain_ps[i])];
     check_chain(names, chain, chain_ps, chain_rs);
-    pi_ps = [for (b = pi) pi_pose(b, chain_rs[0])];
+    pi_ps = [for (b = pi) pi_pose(b, chain_rs)];
     pi_rs = [for (i = [0:1:len(pi) - 1]) rect(pi[i], pi_ps[i])];
     for (r = pi_rs) for (i = [0:len(chain) - 1])
-        assert(!overlap([r[0], r[1], r[2] + pi_gap, r[3]], chain_rs[i]), str(names[i], " (board ", i + 1,
-            ") would be in the place of the Raspberry Pi. Move a corner, so that no row goes back past C-RPI-01"));
+        assert(turned ? chain_rs[i][0] > r[2] : chain_rs[i][1] > r[3], str(names[i], " (board ", i + 1,
+            ") would be on the side of the Raspberry Pi. ", turned ? "No row can go back past C-RPI-01: move a corner" :
+            "Turn left first: use S-LCN-* before S-RCN-*"));
     bs = concat(chain, pi);
     ps = concat(chain_ps, pi_ps);
-    rs = concat(chain_rs, pi_rs, [for (r = pi_rs) each gap_fill(r, chain_rs)]);
+    rs = concat(chain_rs, pi_rs, [for (r = pi_rs) each gap_fill(r, chain_rs)],
+        square_off && has_pi ? [bounds(concat(chain_rs, pi_rs))] : []);
+    last = len(chain) - 1;
+    if (square_off && has_pi && open_end && !is_undef(b_out(chain[last])))
+        assert(!is_taken(last, bs, ps, rs, [b_size(chain[last])[0] + 4, b_out(chain[last])[3]]),
+            "open_end needs the last board at an outside wall. Turn off square_off, or change the length of the chain");
 
     top = max([for (b = bs) for (q = b_parts(b)) if (!q[2]) q[3][5]]) + headroom;
     lo = [min([for (r = rs) r[0]]), min([for (r = rs) r[1]])] - (clearance + wall) * [1, 1];
@@ -271,6 +294,7 @@ module lid(bs, ps, rs, top) {
             if (snap > 0) snap_ring(bs, ps, rs, middle - lid_fit / 2 + snap, 0);
             translate([0, 0, seam + hold_gap]) linear_extrude(top + e - seam - hold_gap, convexity = 10)
                 for (i = [0:n - 1]) at_board(bs[i], ps[i]) for (s = b_holds(bs[i]))
+                    if (!(cable_inside(bs[i]) && s[0] < 0 && !turned))        // the ribbon cable crosses this edge
                     for (r = ribs(s, is_taken(i, bs, ps, rs, [(s[1] + s[2]) / 2, s[0] > 0 ? b_size(bs[i])[1] + 1 : -1]) ? rib_free : rib))
                     if (!rib_blocked(i, bs, ps, r)) edge_area(i, bs, ps, rs, r, hold_depth, above = true);
             if (led == "pipe") for (i = [0:n - 1]) at_board(bs[i], ps[i])
@@ -284,7 +308,8 @@ module lid(bs, ps, rs, top) {
         }
         // Slots to pry the lid off with a screwdriver, beside the snap ridges at both ends
         for (i = [0:n - 1]) if (is_pi(bs[i])) at_board(bs[i], ps[i]) for (s = pi_snaps(pi_model))
-            wall_opening(b_size(bs[i]), s[0], s[1] - 4, s[1] + 4, seam + lip - e, seam + lip + 1.4, outer - 1.2);
+            wall_opening(b_size(bs[i]), s[0], s[1] - 4, s[1] + 4, seam + lip - e, seam + lip + 1.4, outer - 1.2 + setback(bs[i], ps[i], rs, s[0]));
+        for (s = fill_snaps(bs, rs)) translate([s[0] + s[2] * (outer - 0.1), s[1], seam + lip + 0.7]) cube([2.2, 8, 1.4 + 2 * e], center = true);
         for (i = [0, chain_length(bs) - 1]) at_board(bs[i], ps[i]) {
             size = b_size(bs[i]);
             x = i == 0 ? min(7, size[0] / 2) : max(size[0] - 7, size[0] / 2);
@@ -296,7 +321,7 @@ module lid(bs, ps, rs, top) {
 // Tubes that hold the Pi down around its pegs, but not beside pin 1 of the header, where the plug of the cable is
 module pi_holders(b, top) {
     size = b_size(b);
-    for (h = b_holes(b)) if (h[0] < size[0] / 2 || h[1] < size[1] / 2) translate([h[0], h[1], seam + hold_gap]) difference() {
+    for (h = b_holes(b)) if (!at_pin_1(size, h)) translate([h[0], h[1], seam + hold_gap]) difference() {
         cylinder(d = 5.6, h = top + e - seam - hold_gap);
         translate([0, 0, -1]) cylinder(d = 3.6, h = 5);
     }
@@ -305,7 +330,8 @@ module pi_holders(b, top) {
 // Slots in the roof above the Pi, whose sides are full of ports
 module pi_vents(b, top) {
     size = b_size(b);
-    for (y = [12 : 5 : size[1] - 12]) box([8, y - vent / 2, top - e], [size[0] - 8, y + vent / 2, top + roof_thickness + 1]);
+    if (turned) for (y = [12 : 5 : size[1] - 12]) box([8, y - vent / 2, top - e], [size[0] - 8, y + vent / 2, top + roof_thickness + 1]);
+    else for (x = [12 : 5 : size[0] - 12]) box([x - vent / 2, 8, top - e], [x + vent / 2, size[1] - 8, top + roof_thickness + 1]);
 }
 
 // Short ribs at both ends of a long free edge, one in the middle of a short one
@@ -353,15 +379,19 @@ module snap_ring(bs, ps, rs, d, longer) {
         translate([0, 0, seam + lip / 2 + (k / steps - 0.5) * h]) linear_extrude(h / steps + e, convexity = 10)
             intersection() {
                 difference() { outline(rs, d - t * snap, true); outline(rs, clearance); }
+                union() {
+                for (s = fill_snaps(bs, rs)) translate([s[0], s[1]]) square([20, 8 + 2 * longer], center = true);
                 for (i = [0:n - 1]) at_board(bs[i], ps[i]) if (is_pi(bs[i])) for (s = pi_snaps(pi_model)) {
                     size = b_size(bs[i]);
                     a = s[1] - 4 - longer;
                     if (s[0] == "-x") translate([-10, a]) square([12, 8 + 2 * longer]);
+                    else if (s[0] == "+x") translate([size[0] - 2, a]) square([12, 8 + 2 * longer]);
                     else translate([a, s[0] == "-y" ? -10 : size[1] - 2]) square([8 + 2 * longer, 12]);
                 } else {
                     size = b_size(bs[i]);
                     snap_zone(size, i == 0 ? min(7, size[0] / 2) : 0, longer);
                     if (i == chain_length(bs) - 1) snap_zone(size, max(size[0] - 7, size[0] / 2), longer);
+                }
                 }
             }
     }
@@ -374,10 +404,11 @@ module snap_zone(size, x, longer) {
 // ---------------------------------------------------------------- openings, in the board's frame
 
 // A hole through the wall on one side: a..b along the wall, z0..z1, starting `from` the board edge outwards
-module wall_opening(size, side, a, b, z0, z1, from = 0) {
+// `more` is how much further out the wall is than usual
+module wall_opening(size, side, a, b, z0, z1, from = 0, more = 0) {
     // No thin bridge above the seam: an opening that nearly reaches it goes all the way
     z = z0 > seam && z0 < seam + lip + 1 ? seam - e : z0;
-    far = outer + 3;
+    far = outer + 3 + more;
     if (side == "-x") box([-far, a, z], [-from, b, z1]);
     if (side == "+x") box([size[0] + from, a, z], [size[0] + far, b, z1]);
     if (side == "-y") box([a, -far, z], [b, -from, z1]);
@@ -435,7 +466,7 @@ module side_openings(i, bs, ps, rs) {
         }
         if (o[0] == "wires" && terminal_openings != "none") wall_opening(size, o[2], lo, hi, seam - e, opening_top(o));
         if (o[0] == "qwiic") wall_opening(size, o[2], lo, hi, seam - e, opening_top(o));
-        if (o[0] == "port") wall_opening(size, o[2], lo, hi, o[4][2], opening_top(o), o[4][2] < bottom ? -1 : 0);
+        if (o[0] == "port") wall_opening(size, o[2], lo, hi, o[4][2], opening_top(o), o[4][2] < bottom ? -1 : 0, setback(b, ps[i], rs, o[2]));
     }
     // The chain's own connectors, at its two ends
     if (i == 0 && !is_undef(b_in(b))) port_opening(size, b_in(b));
@@ -465,7 +496,7 @@ module roof_openings(i, bs, ps, rs, top) {
         }
         if (o[2] != "+z" && opening_taken(i, bs, ps, rs, o) && !(o[0] == "wires" && terminal_openings == "none")) {
             if (o[0] == "port") {
-                if (part != "collision-lid") echo(str("NOTE: another row is in front of the ", o[1], " of the Raspberry Pi"));
+                if (part != "collision-lid") echo(str("NOTE: the ", o[1], " of the Raspberry Pi is inside the squared-off case, because the chain reaches further than the Pi. Take the Pi out to reach it"));
             } else if (o[0] == "usb") {
                 if (part != "collision-lid") echo(str("NOTE: the USB port of ", b_name(b), " faces another board. Take the lid off to use it"));
             } else {
@@ -537,7 +568,7 @@ module plugs(i, bs, ps, rs, top) {
                 box([q[0] - 0.4, q[1] - 0.4, pcb + 3], [q[3] + 0.4, q[4] + 0.4, top + 10]);
         } else if (o[0] == "port") {                                 // the whole opening, less some air
             if (!opening_taken(i, bs, ps, rs, o))
-                wall_opening(size, o[2], o[4][0] + 0.2, o[4][1] - 0.2, max(o[4][2], floor_top) + 0.2, o[4][3] - 0.2, 0.1);
+                wall_opening(size, o[2], o[4][0] + 0.2, o[4][1] - 0.2, max(o[4][2], floor_top) + 0.2, o[4][3] - 0.2, 0.1, setback(b, ps[i], rs, o[2]));
         } else if (!opening_taken(i, bs, ps, rs, o) && !(o[0] == "wires" && terminal_openings == "none")) {
             x_side = o[2] == "-x" || o[2] == "+x";
             c = x_side ? (q[1] + q[4]) / 2 : (q[0] + q[3]) / 2;
@@ -556,6 +587,10 @@ module plugs(i, bs, ps, rs, top) {
             box([q[0] + 1, y + 0.1, pcb + 0.1], [q[3] - 1, y + 4.4, top + 10]);
         }
     }
+    // The ribbon cable, from its plug over the gap to the adapter
+    if (is_pi(b) && turned && ps[i][1] + size[1] / 2 == rs[0][3])
+        box([size[0] - 0.3, size[1] - 20.7, 12], [size[0] + pi_gap + 8, size[1] - 3.7, 1.6 + cable_height]);
+    if (is_pi(b) && !turned && ps[i][0] == ps[0][0]) box([3.7, size[1] - 0.3, 12], [23.5, size[1] + pi_gap + 8, 1.6 + cable_height]);
     for (p = concat(i == 0 ? [b_in(b)] : [], i == chain_length(bs) - 1 && open_end ? [b_out(b)] : [])) if (!is_undef(p)) {
         half = p[0] * pitch / 2;
         if (p[4] == 0) box([p[2], p[3] - half, 1.7], [p[2] + 20, p[3] + half, 4.6]);

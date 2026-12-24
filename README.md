@@ -31,15 +31,23 @@ lists. The first board is always the `C-RPI-01` adapter, so the list starts with
 
 ```bash
 ./build-case --pi 5 G-LED-5V G-GPIO-01 S-TRM-01       # or 4B, 3B (also B+), 3A+, Zero (also W and 2 W)
+./build-case --pi 5 --square-off G-LED-5V S-TRM-01    # a plain rectangle
+./build-case --pi 5 --perpendicular G-LED-5V          # the chain runs away from the Pi
 ```
 
-- The Pi lies beside the adapter with its GPIO header towards it, so the ribbon cable stays inside. Power, video, USB,
-  Ethernet and the SD card are on outside walls.
+- The adapter lies beside pin 1 of the Pi's GPIO header, so the ribbon cable stays inside. Power, video, USB, Ethernet and
+  the SD card are on outside walls.
+- *Chain direction*: `parallel` runs the chain along the GPIO header, `perpendicular` runs it straight away from the Pi.
+- **Rows:** a parallel chain has to turn left first (`S-LCN-*`), away from the Pi. The terminal blocks of its first two rows
+  then face each other. A perpendicular chain can turn right first (`S-RCN-*`), which leaves them on the outside, but no row
+  can go back past the adapter.
+- *Square off* makes the case a plain rectangle. If the chain reaches more than 5 mm further than the Pi, the USB ports
+  stay in the outside wall and the SD card (and the power button of a Pi 5) ends up inside: you have to take the Pi out to
+  reach it. The Zero has no ports at that end, so its SD card stays reachable.
 - Put the striped wire of the cable on Pi pin 1, the header pin nearest the SD card and the middle of the board. Connect it
   and check it before you close the lid.
 - **The room for the cable is an estimate.** Measure how high its plug and the bend stand above the Pi, and set
   *cable height*. The standard 254 mm cable has to be folded up: use a shorter one if you can.
-- Rows can't go back past the adapter, where the Pi is. Make row 2 no longer than the part of row 1 after the Pi.
 - The Pi is held by pegs (or M2.5 screws or inserts) and by tubes in the lid. Slots in the lid cool it. There is no opening
   for HATs or for camera and display cables.
 - The whole chain gets at most 1 A from the Pi.
@@ -89,8 +97,10 @@ python3 tools/generate_boards.py     # or --sprocklets PATH
 tests/run                            # renders and checks many chains, in about a minute on a fast computer
 ```
 
-A new board also goes in the lists of `sprocklet_case.scad`, and a cog or structure board in those of
-`raspberry_pi_case.scad` (the tests check this). A part with a
+The generator also writes the board lists in `sprocklet_case.scad` and `raspberry_pi_case.scad`. Their friendly names are the
+titles of the board pages in the `sprocklets_website` repo, which has to be beside this one too. A surface-mount layout,
+`<BOARD>/smt_0805/<BOARD>-smt_0805.kicad_pcb`, becomes an entry of its own, and the lists then say THT or SMD. On the
+command line it is called `<BOARD>-smt_0805`. A part with a
 new kind of opening needs a line in `read_board()` in the generator. A part without a 3D model needs its size in `NO_MODEL`.
 
 ## Licence

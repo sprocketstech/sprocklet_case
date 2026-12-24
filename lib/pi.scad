@@ -48,32 +48,39 @@ PIS = [
 
 pi_hole = 2.7;
 pi_post = 6;                  // the drawings keep this circle around each hole free
-pi_gap = 1;                   // between the Pi and the chain
+pi_gap = 3;                   // between the Pi and the chain: keeps the wall of a longer chain clear of plugs in the USB edge
 
 function find_pi(model) = let (i = [for (i = [0:len(PIS) - 1]) if (PIS[i][0] == model) i])
     assert(len(i) == 1, str("Unknown Pi \"", model, "\". Known models: ", [for (p = PIS) p[0]]))
     PIS[i[0]];
 
 // ---------------------------------------------------------------- as a board record (see boards.scad)
-// In the case the Pi is turned by -90 degrees: x of the record is y of the Pi, y of the record is length - x of the
-// Pi. So the GPIO header is beside the first board of the chain, and every other edge is an outside wall.
+// The chain starts beside pin 1 and runs along the GPIO header, or straight away from it. For the second the Pi is
+// turned by -90 degrees: x of the record is y of the Pi, y of the record is length - x of the Pi.
+// Either way the header faces the first board, and every other edge is an outside wall.
 // Openings have a fifth field: [from, to] along the edge, bottom, top.
 
-function pi_box(l, x0, y0, z0, x1, y1, z1) = [y0, l - x1, z0, y1, l - x0, z1];
-function pi_side(edge) = edge == "power" ? "-x" : edge == "usb" ? "-y" : "+y";
-function pi_along(l, edge, at) = edge == "power" ? l - at : at;
-function port_box(l, q) = let (a = q[2] - q[3], b = q[2] + q[3])
-    q[1] == "power" ? pi_box(l, a, -q[5], q[6], b, q[4], q[7]) :
-    q[1] == "usb" ? pi_box(l, l - q[4], a, q[6], l + q[5], b, q[7]) : pi_box(l, -q[5], a, q[6], q[4], b, q[7]);
+turned = chain_direction == "perpendicular";
+assert(turned || chain_direction == "parallel", "chain_direction must be \"parallel\" or \"perpendicular\"");
+
+function pi_side(edge) = edge == "power" ? (turned ? "-x" : "-y") : edge == "usb" ? (turned ? "-y" : "+x") : turned ? "+y" : "-x";
+function pi_along(l, edge, at) = turned && edge == "power" ? l - at : at;
+function pi_box(l, q) = turned ? [q[1], l - q[3], q[2], q[4], l - q[0], q[5]] : q;
+function has_usb_edge(model) = len([for (q = find_pi(model)[3]) if (q[1] == "usb") q]) > 0;
+function port_box(l, q) = let (a = q[2] - q[3], b = q[2] + q[3]) pi_box(l,
+    q[1] == "power" ? [a, -q[5], q[6], b, q[4], q[7]] :
+    q[1] == "usb" ? [l - q[4], a, q[6], l + q[5], b, q[7]] : [-q[5], a, q[6], q[4], b, q[7]]);
 function port_opening_of(l, q) = let (c = pi_along(l, q[1], q[2])) [c - q[8], c + q[8], q[9], q[10]];
 
 function pi_record(model) = let (p = find_pi(model), l = p[2][0], w = p[2][1])
-    [str("PI-", model), [w, l], undef, undef,
-     [for (x = [3.5, 61.5]) for (y = [3.5, w - 3.5]) [y, l - x]],
+    [str("PI-", model), turned ? [w, l] : [l, w], undef, undef,
+     [for (x = [3.5, 61.5]) for (y = [3.5, w - 3.5]) turned ? [y, l - x] : [x, y]],
      concat([for (q = p[3]) [q[0], "box", false, port_box(l, q)]],
-        [["GPIO", "box", false, pi_box(l, 7.1, w - 6.1, 1.6, 57.9, w - 0.9, 10.1)],
+        [["GPIO", "box", false, pi_box(l, [7.1, w - 6.1, 1.6, 57.9, w - 0.9, 10.1])],
          // The plug of the ribbon cable on pins 1 to 8, with the cable bent over it
-         ["cable", "box", false, pi_box(l, 3.7, w - 6.7, 4.1, 20.7, w - 0.3, 1.6 + cable_height)]]),
+         ["cable", "box", false, pi_box(l, [3.7, w - 6.7, 4.1, 20.7, w - 0.3, 1.6 + cable_height])]]),
      [for (q = p[3]) ["port", q[0], pi_side(q[1]), port_box(l, q), port_opening_of(l, q)]],
      [], [], false, []];
 function pi_snaps(model) = let (p = find_pi(model)) [for (s = p[4]) [pi_side(s[0]), pi_along(p[2][0], s[0], s[1])]];
+// Is this the mounting hole beside pin 1?
+function at_pin_1(size, h) = h[1] > size[1] / 2 && (turned ? h[0] > size[0] / 2 : h[0] < size[0] / 2);

@@ -258,3 +258,24 @@ BOARDS = [
    false,
    [[3.28, 5.59, 4.8, 7.11], [3.28, 8.13, 4.8, 9.65], [3.28, 10.67, 4.8, 12.19], [3.28, 13.21, 4.8, 14.73], [3.28, 15.75, 4.8, 17.27], [3.28, 18.29, 4.8, 19.81]]],
 ];
+// [name, friendly name in the lists of the Customizer]
+NAMES = [
+  ["P-PGM-FT", "P-PGM-FT - Programming adapter"],
+  ["P-USB-CP", "P-USB-CP - USB-C power board"],
+  ["C-ESP-12", "C-ESP-12 - ESP8266 controller USB powered"],
+  ["C-ESP-12P", "C-ESP-12P - ESP8266 controller for power boards"],
+  ["C-ESP-H2", "C-ESP-H2 - ESP32-H2 controller for Zigbee and Thread"],
+  ["C-RPI-01", "C-RPI-01 - Raspberry Pi adapter"],
+  ["G-DHT-01", "G-DHT-01 - Temperature and humidity cog"],
+  ["G-GPIO-01", "G-GPIO-01 - Two-pin I/O cog"],
+  ["G-I2C-01", "G-I2C-01 - I2C breakout cog"],
+  ["G-LED-5V", "G-LED-5V - Single LED cog"],
+  ["G-LED-WS", "G-LED-WS - Addressable LED strip cog"],
+  ["S-LCN-01", "S-LCN-01 - Left corner short"],
+  ["S-LCN-02", "S-LCN-02 - Left corner long"],
+  ["S-RCN-01", "S-RCN-01 - Right corner short"],
+  ["S-RCN-02", "S-RCN-02 - Right corner long"],
+  ["S-SPC-02", "S-SPC-02 - Spacer"],
+  ["S-TRM-01", "S-TRM-01 - End piece short"],
+  ["S-TRM-02", "S-TRM-02 - End piece long"],
+];

@@ -3,24 +3,28 @@
 #   ./build-case P-USB-CP C-ESP-12P G-LED-5V S-TRM-01
 #   ./build-case -D 'mount="screw"' -D open_end=true C-ESP-H2 G-LED-WS
 #   ./build-case --pi 5 G-LED-5V S-TRM-01        a Raspberry Pi with its chain: 5, 4B, 3B, 3A+ or Zero. C-RPI-01 is added
+#   ./build-case --pi 5 --square-off G-LED-5V S-TRM-01        the same in a plain rectangular case
+#   ./build-case --pi 5 --perpendicular G-LED-5V S-TRM-01     the chain runs away from the Pi, not along it
 # Boards in chain order. -D sets any parameter of sprocklet_case.scad or raspberry_pi_case.scad. OPENSCAD overrides the program.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 openscad="${OPENSCAD:-openscad}"
-main="sprocklet_case.scad" ; prefix="" ; out="" ; defs=() ; boards=()
+main="sprocklet_case.scad" ; prefix="" ; suffix="" ; out="" ; defs=() ; boards=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -o) out="${2:?-o needs a folder}"; shift 2 ;;
     --pi) main="raspberry_pi_case.scad"; prefix="Pi-${2:?--pi needs a model}_"; defs+=(-D "pi_model=\"$2\""); shift 2 ;;
+    --perpendicular) defs+=(-D 'chain_direction="perpendicular"'); suffix+="_perpendicular"; shift ;;
+    --square-off) defs+=(-D "square_off=true"); suffix+="_square"; shift ;;
     -D) defs+=(-D "${2:?-D needs name=value}"); shift 2 ;;
-    -h|--help) sed -n '2,6s/^# //p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,8s/^# //p' "$0"; exit 0 ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
     *) boards+=("$1"); shift ;;
   esac
 done
 [[ ${#boards[@]} -gt 0 ]] || { echo "no boards given; see $0 --help" >&2; exit 2; }
 command -v "$openscad" >/dev/null || { echo "$openscad not found: install OpenSCAD 2021.01 or later" >&2; exit 1; }
-name="$prefix$(IFS=_; echo "${boards[*]}")"
+name="$prefix$(IFS=_; echo "${boards[*]}")$suffix"
 out="${out:-$here/out/$name}"
 chain="chain=[$(printf '"%s",' "${boards[@]}")]"
 mkdir -p "$out"
