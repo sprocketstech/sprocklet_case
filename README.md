@@ -51,8 +51,6 @@ A chain that can't be plugged together is refused, with the reason. Notes about 
 
 ## Limits
 
-- On a folded chain, terminal blocks face outwards only on boards laid out from 2026-12-23 (terminals at the top edge). Older
-  boards don't match the openings.
 - The USB port of the D1 mini on a `C-ESP-12P` faces the power board. Take the lid off to use it.
 - Only a chain with one corner fits in a plane: a second one turns back into the first row.
 
