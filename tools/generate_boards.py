@@ -7,7 +7,7 @@ Run it after a PCB changes or a board is added. With board names, only those boa
 lib/boards.scad always covers every board. The friendly names are the titles of the website's board pages.
 
 The through-hole layout of a board is <BOARD>/<BOARD>.kicad_pcb and is called <BOARD> here. A surface-mount layout is
-<BOARD>/smt_0805/<BOARD>-smt_0805.kicad_pcb and is called <BOARD>-smt_0805: a separate entry with its own size and
+<BOARD>/smt_0402/<BOARD>-smt_0402.kicad_pcb and is called <BOARD>-smt_0402: a separate entry with its own size and
 openings. The lists say THT or SMD when a board has both. Needs KiCad 10 (kicad-cli and its Python module pcbnew).
 
 Everything is in the board's own frame, in mm: x along the chain from the In edge, y across it
@@ -39,6 +39,10 @@ MIN_RUN = 3.0         # shortest piece of free edge worth using
 NO_MODEL = {
     # 12.0 x 3.0 x 18.3 mm: description of Fuse_Bourns_MF-R250.kicad_mod in the sprocklets repo
     "Fuse_Bourns_MF-R250": (12.0, 3.0, 1.6 + 18.3),
+    # 4.83 x 3.41 x 1.60 mm at most: Bourns MF-MSMF data sheet, MF-MSMF250/16X (P-USB-CP, smt_0402)
+    "Fuse_1812_4532Metric": (4.83, 3.41, 1.6 + 1.6),
+    # 1.5 x 1.5 mm; the height is INFERRED and doesn't matter to the case (G-SHT-01)
+    "Sensirion_DFN-4": (1.5, 1.5, 1.6 + 0.6),
     # INFERRED: AM2302 body about 25 mm tall, not measured. It passes through the lid, so the case
     # doesn't depend on it.
     "ASAIR_AM2302": (None, None, 1.6 + 25.1),
@@ -243,7 +247,7 @@ def read_board(pcb, tmp):
             features.append(("qwiic", ref, near, box))
         elif lib.startswith(("PinHeader", "IDC-Header")):
             features.append(("header", ref, "+z", box))
-        elif lib.startswith("LED_D"):
+        elif lib.startswith(("LED_D", "LED_0")):
             features.append(("led", ref, "+z", box))
         elif lib.startswith("ASAIR_AM2302"):
             features.append(("sensor", ref, "+z", box))

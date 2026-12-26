@@ -24,6 +24,9 @@ USB, ESP, LEFT = "P-USB-CP", "C-ESP-12P", "S-LCN-01"
 GOOD = {
     "default": ([USB, ESP, "G-LED-5V", "S-TRM-01"], {}),
     "programmer": (["P-PGM-FT", ESP, "G-GPIO-01"], {}),
+    "smd": (["P-USB-CP-smt_0402", "C-ESP-12F", "G-LED-5V-smt_0402", "G-SHT-01", "G-LED-WS-smt_0402", "S-TRM-01"], {}),
+    "smd-h2": (["P-PGM-FT-smt_0402", "C-ESP-H2P", "G-GPIO-01-smt_0402", "G-DHT-01-smt_0402"], {}),
+    "smd-pi-adapter": (["C-RPI-01-smt_0402", "G-SHT-01"], {}),
     "usb-powered": (["C-ESP-12", "G-LED-WS", "G-DHT-01", "S-TRM-02"], {}),
     "h2": (["C-ESP-H2", "G-I2C-01", "S-SPC-02", "G-LED-5V"], {"open_end": True}),
     "pi": (["C-RPI-01", "G-DHT-01", "G-I2C-01"], {}),

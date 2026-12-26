@@ -99,8 +99,8 @@ tests/run                            # renders and checks many chains, in about 
 
 The generator also writes the board lists in `sprocklet_case.scad` and `raspberry_pi_case.scad`. Their friendly names are the
 titles of the board pages in the `sprocklets_website` repo, which has to be beside this one too. A surface-mount layout,
-`<BOARD>/smt_0805/<BOARD>-smt_0805.kicad_pcb`, becomes an entry of its own, and the lists then say THT or SMD. On the
-command line it is called `<BOARD>-smt_0805`. A part with a
+`<BOARD>/smt_0402/<BOARD>-smt_0402.kicad_pcb`, becomes an entry of its own, and the lists then say THT or SMD. On the
+command line it is called `<BOARD>-smt_0402`. A part with a
 new kind of opening needs a line in `read_board()` in the generator. A part without a 3D model needs its size in `NO_MODEL`.
 
 ## Licence

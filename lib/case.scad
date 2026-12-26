@@ -222,7 +222,9 @@ module light_pipe(length) {
 
 // Around the LED and the pipe, so the light doesn't spill into the case. Hangs from the lid
 module led_sleeve(o, top) {
-    translate([led_at(o)[0], led_at(o)[1], o[3][5] - 2]) cylinder(d = 8.4, h = top - o[3][5] + 2 + e);
+    // 2 mm over the LED, but clear of the board and the small parts beside a flat SMD one
+    z = max(o[3][5] - 2, pcb + 1);
+    translate([led_at(o)[0], led_at(o)[1], z]) cylinder(d = 8.4, h = top - z + e);
 }
 
 module led_bore(o, top) {
