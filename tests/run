@@ -30,6 +30,7 @@ GOOD = {
     "usb-powered": (["C-ESP-12", "G-LED-WS", "G-DHT-01", "S-TRM-02"], {}),
     "h2": (["C-ESP-H2", "G-I2C-01", "S-SPC-02", "G-LED-5V"], {"open_end": True}),
     "probes": ([USB, ESP, "G-DST-01", "G-DST-01-smt_0402"], {}),
+    "relays": ([USB, ESP, "G-RLY-01", "G-RLY-01-smt_0402"], {}),
     "pi": (["C-RPI-01", "G-DHT-01", "G-I2C-01"], {}),
     "twenty": ([USB, ESP] + ["G-LED-5V"] * 6 + ["S-RCN-01"] + ["G-GPIO-01", "G-LED-WS"] * 5 + ["S-TRM-02"], {}),
     "plain": ([USB, ESP, "G-LED-5V"], {"terminal_openings": "none", "led": "none"}),
